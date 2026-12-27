@@ -1,140 +1,378 @@
-# ProductReviewLens-AI
+# ProductReviewLens AI
+### AI-Powered Product Review Classification Using Deep Learning
 
-**A deep-learning study of product-review classification**
+ProductReviewLens AI is a machine learning project that automatically classifies application reviews into meaningful product-related categories using Natural Language Processing (NLP) and deep learning.
 
-ProductReviewLens-AI explores whether a Bidirectional LSTM or a fine-tuned multilingual BERT model is more effective at classifying reviews of AI assistant apps. The project uses four manually defined categories and compares the models using accuracy, Macro-F1, and weighted F1.
+The project investigates traditional machine learning and neural network approaches, including TF-IDF with SVM, BiLSTM, Attention-BiLSTM, and fine-tuned DistilBERT.
 
-> **Project type:** CSCI1409 Deep Learning final project
-> **Author:** Md Sha Niamatullah
+The final application is designed to support structured analysis of user feedback and help identify product quality, usability, pricing, and reliability concerns.
 
-## Contents
+---
 
-- [Project overview](#project-overview)
-- [Repository layout](#repository-layout)
-- [Data files](#data-files)
-- [Models and training setup](#models-and-training-setup)
-- [Reported results](#reported-results)
-- [Running the notebook](#running-the-notebook)
-- [Limitations and reproducibility](#limitations-and-reproducibility)
-- [Next steps](#next-steps)
-- [License and AI use](#license-and-ai-use)
+## Project Overview
 
-## Project overview
+Online application reviews contain valuable information about user experiences, product limitations, and technical issues. However, manually analyzing large volumes of reviews is time-consuming.
 
-Customer reviews can discuss several aspects of an app. This project treats each review as a single-label text-classification example and assigns it to the category that best describes its main point.
+ProductReviewLens AI addresses this problem through automated four-class review classification.
 
-| Category | What it covers |
+**Core objectives:**
+- Classify application reviews into four product-related categories.
+- Compare traditional machine learning and deep learning approaches.
+- Evaluate model performance using Accuracy, Macro-F1, and Weighted-F1.
+- Analyze classification errors and model generalization.
+- Provide an inference interface for new review text.
+
+## Classification Categories
+
+| Category | Description |
 |---|---|
-| **Response Quality** | Accuracy, relevance, clarity, usefulness, and instruction-following in AI responses |
-| **Technical Reliability** | Operational failures such as crashes, errors, failed uploads, connectivity, or login problems |
-| **App Features & Usability** | App features, interface, navigation, workflow, and feature requests |
-| **Pricing & Access** | Prices, subscriptions, free-versus-paid access, quotas, and rate limits |
+| App Features & Usability | Features, interface, navigation, and usability feedback |
+| Pricing & Access | Subscription, payment, pricing, and access-related feedback |
+| Response Quality | Answer quality, relevance, and response-related feedback |
+| Technical Reliability | Errors, crashes, bugs, and technical performance issues |
 
-The checked-in evaluation CSV contains 112 labeled reviews:
+## Model Architectures
 
-| Category | Reviews |
+The project evaluates four approaches:
+
+1. **TF-IDF + SVM** — Traditional machine learning baseline.
+2. **Basic BiLSTM** — Bidirectional LSTM text classification model.
+3. **Attention BiLSTM** — BiLSTM enhanced with an attention mechanism.
+4. **DistilBERT** — Fine-tuned pretrained Transformer model.
+
+Three random seeds were used for the neural model validation experiments:
+
+`42`, `123`, `2026`
+
+The selected deployment checkpoint is DistilBERT Seed 123.
+
+## Model Performance
+
+### Validation Results
+
+The following results represent the saved validation experiments. Neural model scores are reported as three-seed means and standard deviations.
+
+| Model | Validation Accuracy | Validation Macro-F1 |
+|---|---:|---:|
+| Basic BiLSTM | 91.55% ± 1.00% | 90.49% ± 1.16% |
+| Attention BiLSTM | 93.52% ± 0.58% | 92.71% ± 0.71% |
+| DistilBERT | 97.43% ± 0.10% | 97.10% ± 0.15% |
+
+The SVM baseline results are available in `results/svm_metrics.json`.
+
+### Final Frozen Test Evaluation
+
+The selected DistilBERT Seed 123 checkpoint was evaluated on the frozen test set.
+
+| Metric | Score |
 |---|---:|
-| Response Quality | 34 |
-| Pricing & Access | 29 |
-| App Features & Usability | 25 |
-| Technical Reliability | 24 |
+| Accuracy | 66.00% |
+| Macro Precision | 66.34% |
+| Macro Recall | 66.00% |
+| Macro-F1 | 65.79% |
+| Weighted-F1 | 65.79% |
 
-## Repository layout
+The validation-to-test performance gap indicates a generalization problem that requires further investigation. The test results are reported as observed; the test set was not modified to improve the scores.
+
+## Dataset
+
+The project uses three prepared dataset splits:
+
+| Dataset | Records |
+|---|---:|
+| Training | 11,860 |
+| Validation | 2,965 |
+| Frozen Test | 200 |
+| **Total** | **15,025** |
+
+The frozen test set contains 50 examples per classification category.
+
+Dataset files:
+
+- `data/processed/train.csv`
+- `data/processed/validation.csv`
+- `data/processed/frozen_test_set.csv`
+
+The frozen test set should remain unchanged to preserve evaluation integrity.
+
+
+## Project Architecture
+
+The following architecture illustrates the end-to-end review classification pipeline, from user input and text preprocessing to Transformer-based inference and structured prediction output.
+
+```mermaid
+flowchart TB
+
+    subgraph INPUT["01 | INPUT LAYER"]
+        A["User Review Text"]
+        B["Application Metadata"]
+        C["Review Input Interface"]
+        A --> C
+        B --> C
+    end
+
+    subgraph PREPROCESS["02 | TEXT PREPROCESSING"]
+        D["Input Validation"]
+        E["Text Normalization"]
+        F["DistilBERT Tokenization"]
+        G["Input IDs + Attention Mask"]
+        D --> E --> F --> G
+    end
+
+    subgraph MODEL["03 | MODEL INFERENCE ENGINE"]
+        H["Fine-Tuned DistilBERT"]
+        I["Transformer Encoder"]
+        J["Classification Head"]
+        K["Logits"]
+        L["Softmax Probability Layer"]
+        H --> I --> J --> K --> L
+    end
+
+    subgraph OUTPUT["04 | PREDICTION OUTPUT"]
+        M["Predicted Category"]
+        N["Confidence Score"]
+        O["Class-wise Probabilities"]
+        P["Structured JSON Response"]
+        M --> P
+        N --> P
+        O --> P
+    end
+
+    subgraph APP["05 | APPLICATION LAYER"]
+        Q["API Response"]
+        R["Frontend Dashboard"]
+        S["Product Review Insights"]
+        Q --> R --> S
+    end
+
+    C --> D
+    G --> H
+    L --> M
+    L --> N
+    L --> O
+    P --> Q
+
+    classDef input fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A,stroke-width:2px
+    classDef process fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E,stroke-width:1.5px
+    classDef model fill:#EDE9FE,stroke:#7C3AED,color:#4C1D95,stroke-width:2px
+    classDef output fill:#D1FAE5,stroke:#059669,color:#064E3B,stroke-width:1.5px
+    classDef app fill:#FEF3C7,stroke:#D97706,color:#78350F,stroke-width:1.5px
+
+    class A,B,C input
+    class D,E,F,G process
+    class H,I,J,K,L model
+    class M,N,O,P output
+    class Q,R,S app
+
+    style INPUT fill:#EFF6FF,stroke:#93C5FD,stroke-width:2px
+    style PREPROCESS fill:#F0F9FF,stroke:#7DD3FC,stroke-width:2px
+    style MODEL fill:#F5F3FF,stroke:#C4B5FD,stroke-width:2px
+    style OUTPUT fill:#ECFDF5,stroke:#6EE7B7,stroke-width:2px
+    style APP fill:#FFFBEB,stroke:#FCD34D,stroke-width:2px
+```
+
+The deployment model uses the saved fine-tuned DistilBERT Seed 123 checkpoint. The inference pipeline generates a predicted category, confidence score, and class-wise probability distribution.
+
+**Note:** The API and frontend layers represent the planned deployment architecture until their implementation is complete.
+
+## Repository Structure
+
 
 ```text
-.
+ProductReviewLens-AI-Fresh/
+│
 ├── data/
-│   ├── evaluation/       # Labeled evaluation set and prediction template
-│   ├── processed/        # Model text input and label mapping
-│   ├── raw/              # Collected review data
-│   └── reference/        # Workbook with raw data, test set, and category guide
-├── notebooks/
-│   └── ProductReviewLens_AI_Experiments.ipynb
-├── LICENSE
+│   └── processed/
+│       ├── train.csv
+│       ├── validation.csv
+│       └── frozen_test_set.csv
+│
+├── models/
+│   ├── svm_baseline/
+│   ├── basic_bilstm/
+│   ├── attention_bilstm/
+│   └── distilbert/
+│       ├── seed_42/
+│       ├── seed_123/
+│       └── seed_2026/
+│
+├── results/
+│   ├── svm_metrics.json
+│   ├── basic_bilstm/
+│   ├── attention_bilstm/
+│   ├── distilbert/
+│   └── final_evaluation/
+│       ├── final_test_metrics.json
+│       ├── final_test_predictions.csv
+│       ├── classification_report.csv
+│       ├── confusion_matrix.png
+│       ├── all_test_errors.csv
+│       ├── top_10_errors.csv
+│       └── graphs/
+│
+├── experiment_log.csv
+├── reproducibility.json
+├── inference_demo.py
+├── final_project_audit.csv
+├── requirements.txt
+├── .gitignore
 └── README.md
 ```
 
-## Data files
+## Installation
 
-| File | Description |
-|---|---|
-| [`data/raw/AI_App_Review_Raw_Data.csv`](data/raw/AI_App_Review_Raw_Data.csv) | Raw review records, including review text and source metadata (118 rows) |
-| [`data/processed/AI_App_Review_Model_Input.csv`](data/processed/AI_App_Review_Model_Input.csv) | Review IDs and text prepared as model input (112 rows) |
-| [`data/processed/AI_App_Review_Labels.csv`](data/processed/AI_App_Review_Labels.csv) | Review IDs paired with manually assigned categories (112 rows) |
-| [`data/evaluation/AI_App_Review_Test_Set.csv`](data/evaluation/AI_App_Review_Test_Set.csv) | Labeled evaluation records with review and source fields (112 rows) |
-| [`data/evaluation/AI_App_Review_Predictions_Template.csv`](data/evaluation/AI_App_Review_Predictions_Template.csv) | Template for recording predictions from each model and seed |
-| [`data/reference/AI_App_Review_Final_Test_Set_vFinal.xlsx`](data/reference/AI_App_Review_Final_Test_Set_vFinal.xlsx) | Reference workbook containing `Raw Data`, `Test Set`, and `Category Guide` sheets |
+Requirements: Python 3.10+ recommended.
 
-Review-source URLs are retained in the raw data and workbook. The repository's [MIT License](LICENSE) covers the project's code and documentation; third-party review content remains subject to its source terms.
+Clone the repository:
 
-## Models and training setup
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd ProductReviewLens-AI-Fresh
+```
 
-### Bidirectional LSTM baseline
+Create a virtual environment:
 
-- Vocabulary size: 20,000
-- Maximum sequence length: 128 tokens
-- Embedding dimension: 128
-- Bidirectional LSTM hidden dimension: 128
-- Dropout: 0.3
-- Optimizer: AdamW, learning rate `1e-3`
-- Batch size: 64
-- Epochs: 15
-- Loss: class-weighted cross-entropy
+```bash
+python -m venv .venv
+```
 
-### Fine-tuned multilingual BERT
+Activate it:
 
-- Pretrained checkpoint: `bert-base-multilingual-cased`
-- Maximum sequence length: 128 tokens
-- Four-class classification head; all model parameters fine-tuned
-- Optimizer: AdamW, learning rate `2e-5`
-- Batch size: 16
-- Epochs: 4
-- Loss: class-weighted cross-entropy
+**Windows:**
 
-The reported comparison used random seeds `42`, `123`, and `2026`. The notebook records a Google Colab run with an NVIDIA Tesla T4 GPU.
+```powershell
+.venv\Scripts\activate
+```
 
-## Reported results
+**Linux/macOS:**
 
-The following mean and standard deviation values are transcribed from the notebook's saved final-comparison output:
+```bash
+source .venv/bin/activate
+```
 
-| Metric | LSTM baseline | Fine-tuned mBERT |
-|---|---:|---:|
-| Accuracy | 0.3571 ± 0.0585 | **0.5060 ± 0.0186** |
-| Macro-F1 | 0.3215 ± 0.0769 | **0.4495 ± 0.0150** |
-| Weighted F1 | 0.3362 ± 0.0732 | **0.4803 ± 0.0099** |
+Install dependencies:
 
-Across the three seeds, mBERT's mean Macro-F1 was 0.1280 higher than the LSTM baseline. These figures are the notebook's recorded results, not a claim that the evaluation can be reproduced directly from the files currently checked in; see [Limitations and reproducibility](#limitations-and-reproducibility).
+```bash
+pip install -r requirements.txt
+```
 
-The notebook also includes a supplementary oversampling experiment. It is not part of the model comparison above; its seed-2026 run was recorded as incomplete.
+## Run Inference
 
-## Running the notebook
+The final deployment checkpoint is DistilBERT Seed 123.
 
-The experiment notebook is designed for Google Colab and contains exploratory data preparation, annotation, and model experiments.
+After downloading and extracting the model files into:
 
-1. Open [`notebooks/ProductReviewLens_AI_Experiments.ipynb`](notebooks/ProductReviewLens_AI_Experiments.ipynb) in Google Colab.
-2. Select a GPU runtime. The recorded experiments used a Tesla T4.
-3. Run the setup cells and provide the requested CSV files from the `data/` folders when Colab's upload dialog appears.
-4. Follow the relevant data-preparation and final training/evaluation cells. The notebook also contains exploratory and optional Kaggle-related cells; Kaggle steps require separately configured credentials.
-5. The notebook writes its generated experiment files and plots under `/content/ProductReviewLens/submission_colab` in the Colab runtime. Those generated artifacts are not checked into this repository.
+```text
+models/distilbert/seed_123/
+```
 
-The notebook is an experiment log rather than a single-command application. Its final training cells depend on intermediate training data and model checkpoints created during the Colab workflow; these large intermediate files are not included in the repository.
+Run:
 
-## Limitations and reproducibility
+```bash
+python inference_demo.py
+```
 
-- The labeled evaluation set is small (112 reviews), so the reported scores should be interpreted cautiously.
-- The notebook's final evaluation reads `/content/AI_App_Review_Test_Set_Final.csv`. That exact file is not included in the repository.
-- The checked-in `data/evaluation/AI_App_Review_Test_Set.csv` has a different per-class distribution from the supports shown in the notebook's saved classification reports. Therefore, the historical result table above should not be presented as a fresh evaluation on the checked-in CSV.
-- Weakly supervised training labels may contain noise, and the recorded results show that generalization remains challenging.
-- The notebook depends on Colab state, generated intermediate datasets, and checkpoints. Reproducing the exact numbers requires restoring and verifying the original final test CSV and training artifacts, or rerunning the full workflow with a clearly documented dataset.
+The inference function accepts review text and returns:
 
-## Next steps
+- Predicted category
+- Prediction confidence
+- Probability scores for all four categories
 
-- Restore or regenerate the exact final evaluation CSV and record its provenance.
-- Re-run both models against the same verified test set.
-- Expand the manually labeled dataset and inspect class-specific errors.
-- Improve the quality and traceability of the weakly supervised training data.
-- Package a clean, pinned environment and separate final experiments from exploratory notebook history.
+## Experimental Results and Reproducibility
 
-## License and AI use
+The repository includes:
 
-The project is distributed under the [MIT License](LICENSE). Chat-based AI tools were used to assist with concept explanations, debugging, and written-content review. The author reviewed the work and is responsible for the implementation, experiments, and reported results.
+- Three-seed validation results.
+- Saved training histories.
+- Existing loss curves.
+- Classification reports.
+- Confusion matrix.
+- Saved frozen-test predictions.
+- Ten selected classification errors.
+- Experiment log.
+- Environment and reproducibility metadata.
+
+See:
+
+- `experiment_log.csv`
+- `reproducibility.json`
+- `results/`
+
+Some original training hyperparameters and the exact original rerun command were not retained. They are explicitly marked as unavailable in the reproducibility metadata.
+
+## Error Analysis
+
+The final test evaluation produced 68 incorrect predictions out of 200 examples.
+
+Manual analysis of selected errors identified challenges involving:
+
+- Overlapping review categories.
+- Ambiguous user feedback.
+- Mixed feature and reliability complaints.
+- Context-dependent meaning.
+- Limitations of strict single-label classification.
+
+These observations indicate opportunities for improving category definitions, annotation consistency, and model generalization.
+
+## Limitations
+
+- A substantial validation-to-test performance gap remains.
+- The current classification system uses four predefined categories.
+- Some reviews contain multiple issues that overlap across categories.
+- The selected base Transformer is an uncased English model.
+- The required controlled hyperparameter experiment was not completed.
+- Separate Kazakh and Russian language performance analysis remains incomplete.
+- The current results should not be interpreted as evidence of multilingual classification capability.
+
+## Future Improvements
+
+- Investigate the validation-to-test generalization gap.
+- Improve dataset diversity and annotation consistency.
+- Evaluate multilingual Transformer architectures.
+- Conduct controlled hyperparameter experiments.
+- Explore multi-label classification for reviews containing multiple issues.
+- Develop a production-ready REST API using FastAPI.
+- Build a web interface using Next.js.
+- Add model monitoring and prediction logging.
+
+## Technology Stack
+
+- Python
+- PyTorch
+- Hugging Face Transformers
+- Scikit-learn
+- Pandas
+- NumPy
+- Matplotlib
+
+Planned deployment technologies:
+
+- FastAPI
+- Next.js
+- Docker
+
+## Model Artifacts
+
+The fine-tuned DistilBERT Seed 123 checkpoint is used for inference.
+
+Large model weights are distributed separately from the source repository. Add the verified model download location here:
+
+`[MODEL_DOWNLOAD_URL]`
+
+Do not commit large model weights or private credentials directly to Git.
+
+## AI Usage Disclosure
+
+AI tools were used for selected development assistance, including explanation, debugging, code review, and documentation support. The project implementation, experiment results, and final technical decisions should be reviewed and understood by the project authors.
+
+## License
+
+Add the license approved for this project before public distribution.
+
+## Acknowledgements
+
+This project was developed as an academic deep learning project. Dataset sources, external pretrained models, and relevant research publications should be acknowledged in the final academic report.
+
+---
+
+**ProductReviewLens AI — From User Reviews to Structured Product Insights.**
