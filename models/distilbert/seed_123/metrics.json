@@ -1,0 +1,8 @@
+{
+    "model": "DistilBERT",
+    "seed": 123,
+    "best_epoch": 5,
+    "accuracy": 0.9753794266441821,
+    "macro_f1": 0.9719855408649757,
+    "weighted_f1": 0.9753716207367297
+}
