@@ -7,6 +7,8 @@ The project investigates traditional machine learning and neural network approac
 
 The final application is designed to support structured analysis of user feedback and help identify product quality, usability, pricing, and reliability concerns.
 
+**Author:** [Md Sha Niamatullah](https://github.com/ns-niam)
+
 ---
 
 ## Project Overview
@@ -58,7 +60,9 @@ The following results represent the saved validation experiments. Neural model s
 | Attention BiLSTM | 93.52% ± 0.58% | 92.71% ± 0.71% |
 | DistilBERT | 97.43% ± 0.10% | 97.10% ± 0.15% |
 
-The SVM baseline results are available in `results/svm_metrics.json`.
+The selected Seed 123 checkpoint metrics are stored in
+`models/distilbert/seed_123/metrics.json`. An SVM metrics file is not included
+in the current repository structure.
 
 ### Final Frozen Test Evaluation
 
@@ -89,9 +93,13 @@ The frozen test set contains 50 examples per classification category.
 
 Dataset files:
 
-- `data/processed/train.csv`
-- `data/processed/validation.csv`
-- `data/processed/frozen_test_set.csv`
+- `data/raw/AI_App_Review_Raw_Data.csv`
+- `data/processed/AI_App_Review_Model_Input.csv`
+- `data/processed/AI_App_Review_Labels.csv`
+- `data/evaluation/AI_App_Review_Test_Set.csv`
+- `data/evaluation/AI_App_Review_Predictions_Template.csv`
+- `data/reference/AI_App_Review_Final_Test_Set_vFinal.xlsx`
+- `data/ProductReviewLens_Test_Set_200.csv`
 
 The frozen test set should remain unchanged to preserve evaluation integrity.
 
@@ -105,10 +113,8 @@ flowchart TB
 
     subgraph INPUT["01 | INPUT LAYER"]
         A["User Review Text"]
-        B["Application Metadata"]
         C["Review Input Interface"]
         A --> C
-        B --> C
     end
 
     subgraph PREPROCESS["02 | TEXT PREPROCESSING"]
@@ -158,7 +164,7 @@ flowchart TB
     classDef output fill:#D1FAE5,stroke:#059669,color:#064E3B,stroke-width:1.5px
     classDef app fill:#FEF3C7,stroke:#D97706,color:#78350F,stroke-width:1.5px
 
-    class A,B,C input
+    class A,C input
     class D,E,F,G process
     class H,I,J,K,L model
     class M,N,O,P output
@@ -171,63 +177,61 @@ flowchart TB
     style APP fill:#FFFBEB,stroke:#FCD34D,stroke-width:2px
 ```
 
-The deployment model uses the saved fine-tuned DistilBERT Seed 123 checkpoint. The inference pipeline generates a predicted category, confidence score, and class-wise probability distribution.
-
-**Note:** The API and frontend layers represent the planned deployment architecture until their implementation is complete.
+The implemented FastAPI backend loads the saved fine-tuned DistilBERT Seed 123
+checkpoint for inference. The Next.js frontend sends single and batch
+predictions through a same-origin server proxy and displays the returned
+category, confidence, and class probabilities. The inference pipeline does not
+train or update model weights.
 
 ## Repository Structure
 
 
 ```text
-ProductReviewLens-AI-Fresh/
-│
+ProductReviewLens-AI/
+├── .github/workflows/ci.yml
+├── artifacts/previous-version/
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── schemas/
+│   │   └── services/
+│   ├── tests/
+│   ├── Dockerfile
+│   └── requirements.txt
 ├── data/
-│   └── processed/
-│       ├── train.csv
-│       ├── validation.csv
-│       └── frozen_test_set.csv
-│
-├── models/
-│   ├── svm_baseline/
-│   ├── basic_bilstm/
-│   ├── attention_bilstm/
-│   └── distilbert/
-│       ├── seed_42/
-│       ├── seed_123/
-│       └── seed_2026/
-│
-├── results/
-│   ├── svm_metrics.json
-│   ├── basic_bilstm/
-│   ├── attention_bilstm/
-│   ├── distilbert/
-│   └── final_evaluation/
-│       ├── final_test_metrics.json
-│       ├── final_test_predictions.csv
-│       ├── classification_report.csv
-│       ├── confusion_matrix.png
-│       ├── all_test_errors.csv
-│       ├── top_10_errors.csv
-│       └── graphs/
-│
-├── experiment_log.csv
-├── reproducibility.json
-├── inference_demo.py
-├── final_project_audit.csv
-├── requirements.txt
+│   ├── evaluation/
+│   ├── processed/
+│   ├── raw/
+│   └── reference/
+├── frontend/
+│   ├── src/
+│   ├── package.json
+│   └── .env.local.example
+├── models/distilbert/seed_123/
+├── notebooks/
+├── .gitattributes
 ├── .gitignore
+├── LICENSE
 └── README.md
 ```
 
 ## Installation
 
-Requirements: Python 3.10+ recommended.
+Requirements:
+
+- Python 3.11 or newer
+- Node.js 20.9 or newer
+- Git LFS for downloading model weights
+- The checkpoint under `models/distilbert/seed_123/`
 
 Clone the repository:
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd ProductReviewLens-AI-Fresh
+git clone https://github.com/ns-niam/ProductReviewLens-AI.git
+cd ProductReviewLens-AI
+git lfs install
+git lfs pull
 ```
 
 Create a virtual environment:
@@ -250,55 +254,117 @@ Activate it:
 source .venv/bin/activate
 ```
 
-Install dependencies:
+Install backend dependencies:
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r backend/requirements.txt
 ```
 
-## Run Inference
+To customize backend settings, copy `backend/.env.example` to `.env` in the
+repository root. For the frontend, copy `frontend/.env.local.example` to
+`frontend/.env.local`. These files are optional for local defaults. Use
+`Copy-Item` instead of `cp` in PowerShell.
 
-The final deployment checkpoint is DistilBERT Seed 123.
-
-After downloading and extracting the model files into:
-
-```text
-models/distilbert/seed_123/
-```
-
-Run:
+Install frontend dependencies:
 
 ```bash
-python inference_demo.py
+cd frontend
+npm ci
 ```
 
-The inference function accepts review text and returns:
+## Run the Application
 
-- Predicted category
-- Prediction confidence
-- Probability scores for all four categories
+Start the backend from the repository root:
+
+```bash
+source .venv/bin/activate
+python -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+In a second terminal, start the frontend:
+
+```bash
+cd frontend
+npm run dev -- --hostname 0.0.0.0 --port 3000
+```
+
+Open `http://localhost:3000`. The backend API documentation is available at
+`http://localhost:8000/docs`.
+
+The API endpoints are:
+
+- `GET /` — API information.
+- `GET /health` — model readiness, device, and label order.
+- `POST /api/v1/predict` — classify one review.
+- `POST /api/v1/predict/batch` — classify up to 32 reviews.
+
+Example single-review request:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text":"The app crashes whenever I try to open my saved reviews."}'
+```
+
+Example batch request:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/predict/batch \
+  -H "Content-Type: application/json" \
+  -d '{"reviews":["The app is easy to navigate.","The subscription is too expensive."]}'
+```
+
+Successful prediction responses contain the category, confidence, and
+probabilities for all four categories. Invalid or empty input returns HTTP
+422; a prediction request made before the model is ready returns HTTP 503.
+
+Dashboard statistics and charts use successful prediction history saved in
+the current browser. They are not server-wide analytics.
+
+## Tests and CI
+
+Run backend tests from the repository root:
+
+```bash
+cd backend
+python -m pytest -q tests
+```
+
+Build the frontend from the repository root:
+
+```bash
+npm ci --prefix frontend
+npm run build --prefix frontend
+```
+
+The workflow at `.github/workflows/ci.yml` runs backend tests and builds the
+frontend on pushes to `main` and pull requests targeting `main`. It performs
+CI checks only; it does not deploy the application.
+
+## Docker
+
+Build the CPU inference image from the repository root:
+
+```bash
+docker build -f backend/Dockerfile -t productreviewlens-api .
+```
+
+Run it with:
+
+```bash
+docker run --rm -p 8000:8000 productreviewlens-api
+```
 
 ## Experimental Results and Reproducibility
 
-The repository includes:
+The selected DistilBERT Seed 123 checkpoint directory contains model
+configuration, tokenizer files, weights, saved metrics, training history, and
+validation predictions. The experiment notebook is
+`notebooks/ProductReviewLens_AI_Experiments.ipynb`.
 
-- Three-seed validation results.
-- Saved training histories.
-- Existing loss curves.
-- Classification reports.
-- Confusion matrix.
-- Saved frozen-test predictions.
-- Ten selected classification errors.
-- Experiment log.
-- Environment and reproducibility metadata.
-
-See:
-
-- `experiment_log.csv`
-- `reproducibility.json`
-- `results/`
-
-Some original training hyperparameters and the exact original rerun command were not retained. They are explicitly marked as unavailable in the reproducibility metadata.
+Separate experiment logs, reproducibility metadata, and several detailed
+result files referenced in earlier project notes are not present in the
+current repository tree.
 
 ## Error Analysis
 
@@ -331,9 +397,8 @@ These observations indicate opportunities for improving category definitions, an
 - Evaluate multilingual Transformer architectures.
 - Conduct controlled hyperparameter experiments.
 - Explore multi-label classification for reviews containing multiple issues.
-- Develop a production-ready REST API using FastAPI.
-- Build a web interface using Next.js.
 - Add model monitoring and prediction logging.
+- Add a hosted deployment after selecting and configuring a hosting provider.
 
 ## Technology Stack
 
@@ -344,22 +409,24 @@ These observations indicate opportunities for improving category definitions, an
 - Pandas
 - NumPy
 - Matplotlib
-
-Planned deployment technologies:
-
 - FastAPI
+- Pydantic
 - Next.js
+- TypeScript
+- Tailwind CSS
+- Recharts
+- Lucide React
 - Docker
+- GitHub Actions
 
 ## Model Artifacts
 
-The fine-tuned DistilBERT Seed 123 checkpoint is used for inference.
+The fine-tuned DistilBERT Seed 123 checkpoint is used for inference and is
+stored in `models/distilbert/seed_123/`. Large model weights and the deployment
+archive are tracked with Git LFS, as configured in `.gitattributes`.
 
-Large model weights are distributed separately from the source repository. Add the verified model download location here:
-
-`[MODEL_DOWNLOAD_URL]`
-
-Do not commit large model weights or private credentials directly to Git.
+To fetch LFS content after cloning, run `git lfs install` and `git lfs pull`.
+Do not commit `.env` files or private credentials.
 
 ## AI Usage Disclosure
 
@@ -367,11 +434,15 @@ AI tools were used for selected development assistance, including explanation, d
 
 ## License
 
-Add the license approved for this project before public distribution.
+This project is distributed under the MIT License. See [LICENSE](LICENSE).
 
 ## Acknowledgements
 
-This project was developed as an academic deep learning project. Dataset sources, external pretrained models, and relevant research publications should be acknowledged in the final academic report.
+This project was developed as an academic deep learning project. The current
+repository does not record the original dataset source URL or the exact
+pretrained checkpoint citation. Add those citations from the original project
+records before redistribution or academic publication; do not infer them from
+the saved model files.
 
 ---
 
